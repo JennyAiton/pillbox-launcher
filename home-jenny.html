@@ -18,6 +18,14 @@
   <button type="button" id="lForgot" style="background:none;border:0;color:#fff;opacity:.85;text-decoration:underline;font:600 14px system-ui;padding:6px 0">Forgot password?</button>
  </form>
 </div>
+<div id="wake" style="position:fixed;inset:0;z-index:101;display:none;place-items:center;padding:24px;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.75)),url(t/lotus/1.jpg) center/cover">
+ <div style="width:100%;max-width:340px;background:rgba(20,20,20,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.18);border-radius:24px;padding:24px;color:#fff;font-family:Manrope,system-ui,sans-serif">
+  <div id="wakeHead" style="font:600 32px 'Cormorant Garamond',Georgia,serif;line-height:1.1">Your data is asleep</div>
+  <p id="wakeWhy" style="opacity:.9;margin:10px 0 18px;font-size:15px;line-height:1.45"></p>
+  <button type="button" id="wakeTry" style="width:100%;padding:14px;border:0;border-radius:999px;background:#f3e6d3;color:#43283a;font:800 17px system-ui">Try again</button>
+  <a id="wakeLink" href="https://supabase.com/dashboard/project/hwchltuzbdkcqzijwbqp" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:12px;color:#fff;opacity:.85;font:600 14px system-ui">Open Supabase (Jenny)</a>
+ </div>
+</div>
 <div id="pwBox" style="position:fixed;inset:0;z-index:100;display:none;place-items:center;padding:24px;background:rgba(0,0,0,.7)">
  <form id="pwForm" style="width:100%;max-width:340px;background:#1b1d22;border:2px solid #f3e6d3;border-radius:24px;padding:24px;color:#fff;font-family:Manrope,system-ui,sans-serif">
   <div style="font:600 32px 'Cormorant Garamond',Georgia,serif;line-height:1">New password</div>
@@ -1925,7 +1933,7 @@ function paintScene(){
   const p = S.who, pr = progress(p), i = windDown() ? 5 : S.sceneIdx || phIdx(nowHM().replace(/^2(\d)/, (m, d) => +d >= 4 ? "0" + (+d - 4) : m)), bloom = pr.n ? Math.round(4 * pr.d / pr.n) : 4, key = p + "|" + i + "|" + bloom;
   if(el.dataset.k !== key){ el.innerHTML = scene(p, i, bloom); el.dataset.k = key; }
 }
-const BUILD = "1795132046"; // stamped by the build; the phone checks for a newer one each time the app opens
+const BUILD = "1797242452"; // stamped by the build; the phone checks for a newer one each time the app opens
 async function checkUpdate(){ if(BUILD.startsWith("__")) return;
   try { const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"})).text(); const m = /const BUILD = "(\d+)"/.exec(t);
     if(m && m[1] !== BUILD && !document.querySelector(".sheet,.modal,.winepick,input:focus,textarea:focus")) location.replace(location.pathname + "?u=" + m[1] + location.hash); } catch(_){} }
@@ -2360,6 +2368,26 @@ document.getElementById("loginForm").addEventListener("submit", async e => {
   if(error){ msg.textContent = "That didn't work. Check the email and password."; return; }
   msg.textContent = ""; start(data.session);
 });
+/* Asleep check (14 Dec 2026): the free database naps after a week unused and the app used to load forever.
+   If it can't be reached, say so plainly with a Try again button (a weekly GitHub job keeps it awake). */
+const wake = document.getElementById("wake");
+const reach = (url, opt) => { const c = new AbortController(); const t = setTimeout(() => c.abort(), 8000);
+  return fetch(url, Object.assign({cache:"no-store", signal:c.signal}, opt)).finally(() => clearTimeout(t)); };
+async function napCheck(){
+  if(window.__planReady || wake.style.display === "grid") return;
+  try { const r = await reach(SB_URL + "/auth/v1/health", {headers:{apikey:SB_KEY}}); if(r.status < 500) return; } catch(_){}
+  let online = true;
+  try { await reach("https://supabase.com/favicon.ico", {mode:"no-cors"}); } catch(_){ online = false; }
+  document.getElementById("wakeHead").textContent = online ? "Your data is asleep 😴" : "No internet right now";
+  document.getElementById("wakeWhy").innerHTML = online
+    ? "Nobody opened Well Together for a while, so the free database took a nap. Your ticks and notes are safe.<br><br><b>To wake it:</b> on a computer, open supabase.com, sign in, click the project <b>Pillbox</b>, then <b>Resume</b>. Wait 2 minutes, then tap Try again."
+    : "Well Together can't reach the internet. Check Wi-Fi or mobile data, then tap Try again.";
+  document.getElementById("wakeLink").style.display = online ? "block" : "none";
+  document.getElementById("login").style.display = "none";
+  wake.style.display = "grid";
+}
+document.getElementById("wakeTry").addEventListener("click", () => location.reload());
+napCheck(); setTimeout(napCheck, 12000);
 SB.auth.getSession().then(({ data }) => { if(data.session) start(data.session); else document.getElementById("login").style.display = "grid"; });
 /* passwords: forgot (email link) and change (signed in) */
 const pwBox = document.getElementById("pwBox"), pwMsg = document.getElementById("pwMsg");
