@@ -236,7 +236,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .stk{border-left:4px solid var(--acc)}.stk.todo{border-left-color:var(--warn)}.stk .k{color:var(--acc)}.stk.todo .k{color:var(--warn)}
 .stkbar{height:10px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:8px}.stkbar i{display:block;height:100%;background:var(--acc)}
 .skst2.nolvl{border:2px dashed var(--warn)}
-.trav{border-left:4px solid #8fc7ff}.trav .k{color:#8fc7ff}
+.trav{border-left:4px solid #8fc7ff}.trav .k{color:#2f6fb3}
 .tagn{display:inline-block;font:800 9.5px var(--sans);letter-spacing:.5px;text-transform:uppercase;background:rgba(255,211,107,.18);color:var(--warn);border-radius:8px;padding:2px 7px;vertical-align:2px}
 .lvls{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
 .lvls button{border:1px solid var(--edge);border-radius:12px;padding:9px 2px;background:rgba(255,255,255,.06);font:800 12.5px var(--sans);color:var(--text)}
@@ -601,6 +601,10 @@ html.dlOn #bgscene{display:none}
 .dllh b{font:600 19px var(--serif)}
 .dlclose{background:#e3effa;color:#1d4f86;border-radius:999px;padding:6px 12px;font:800 12.5px var(--sans)}
 .dlleft .small{color:#5d7894}
+.dlhead.dltab{height:150px;margin-bottom:14px}
+html.dlOn #app > .pad .sec > h3,html.dlOn .subhead h3{background:none;padding:0;text-shadow:none;color:#16314f}
+html.dlOn .subhead{padding-top:26px}
+html.dlOn #app > *{--warn:#a86a12;--bad:#c0392b}
 .dlline{margin-top:18px}
 .dlstop{display:grid;grid-template-columns:50px 1fr;position:relative}
 .dlstop:before{content:"";position:absolute;left:61px;top:0;bottom:0;width:2px;background:#cfe0f2}
@@ -1402,7 +1406,7 @@ function pTodayMore(p, curKey){
   }
   return installBar() + topH + `<button class="logfab" data-logopen="1" aria-label="Log something">＋ Log</button>` + (S.logOpen ? `<div class="sheet logsheet" role="dialog" aria-modal="true"><div class="in"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Log</h3><button class="ghostbtn" data-logclose="1">Close</button></div><div class="small">How you feel, food, check-ins, moving, wake-up time.</div>${h}<div class="mbtns"><button data-logclose="1">Done</button></div></div></div>` : "") + `<div class="status" id="status">Connecting…</div>`;
 }
-function head(p, idx, eyebrow, title){ S.sceneIdx = 0; if(S.noHead) return `<div class="subhead pad"><h3>${title}</h3><div class="small">${eyebrow}</div></div>`; return `<div class="head"><div class="topbar pad">${whoSwitch()}</div>${postcard(p, title, windDown() ? 5 : 6)}<div class="tt pad"><div class="k">${eyebrow}</div></div></div>`; }
+function head(p, idx, eyebrow, title){ S.sceneIdx = 0; if(S.noHead) return `<div class="subhead pad"><h3>${title}</h3><div class="small">${eyebrow}</div></div>`; return `<div class="dlhead dltab">${dlSky()}<div class="dltop">${whoSwitch()}</div><div class="dlhi"><h2>${title}</h2><div class="dlsub">${eyebrow}</div></div></div>`; } // blue like Today (14 Dec)
 function headOld(p, idx, eyebrow, title){ return `<div class="head"><div class="topbar pad">${whoSwitch()}</div><div class="tt pad"><div class="k" style="color:var(--acc)">${eyebrow}</div><h2>${title}</h2></div></div>`; }
 function orderHtml(){
   const rows = [], uncounted = [];
@@ -2143,7 +2147,7 @@ function paintScene(){
   const p = S.who, pr = progress(p), i = windDown() ? 5 : S.sceneIdx || phIdx(nowHM().replace(/^2(\d)/, (m, d) => +d >= 4 ? "0" + (+d - 4) : m)), bloom = pr.n ? Math.round(4 * pr.d / pr.n) : 4, key = p + "|" + i + "|" + bloom;
   if(el.dataset.k !== key){ el.innerHTML = scene(p, i, bloom); el.dataset.k = key; }
 }
-const BUILD = "1797244501"; // stamped by the build; the phone checks for a newer one each time the app opens
+const BUILD = "1797245529"; // stamped by the build; the phone checks for a newer one each time the app opens
 async function checkUpdate(){ if(BUILD.startsWith("__")) return;
   try { const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"})).text(); const m = /const BUILD = "(\d+)"/.exec(t);
     if(m && m[1] !== BUILD && !document.querySelector(".sheet,.modal,.winepick,input:focus,textarea:focus")) location.replace(location.pathname + "?u=" + m[1] + location.hash); } catch(_){} }
@@ -2160,7 +2164,7 @@ function render(keepScroll){
   if(S.setup){ const T2 = THEMES[themeOf(S.setup.p)]; document.documentElement.style.setProperty("--acc", T2.acc); document.documentElement.style.setProperty("--ink", T2.ink); }
   document.getElementById("app").innerHTML = S.setup ? pSetup() : ({today:pToday, skin:pSkin, plan:pHealth, lists:pLists, fill:pLists, shop:pLists, week:pHealth}[S.tab] || pToday)() + skipModal() + reportHtml() + chkSheet() + exSheet() + wineSheet() + wakeSheet() + whenSheet() + boatSheet() + gardenView();
   document.getElementById("tabs").style.display = S.setup ? "none" : "";
-  document.documentElement.classList.toggle("dlOn", !S.setup && (S.tab === "today" || !S.tab));
+  document.documentElement.classList.toggle("dlOn", !S.setup); // every tab blue (Jenny 14 Dec)
   paintTabs(); status(lastStatus, lastErr); paintScene(); if(S.tab === "today" || !S.tab) pondMood(S.who); else document.body.classList.remove("mist", "onToday");
   if(keepScroll) window.scrollTo(0, y);
 }
