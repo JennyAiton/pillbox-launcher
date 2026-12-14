@@ -616,14 +616,16 @@ html.dlOn #bgscene{display:none}
 .dlm{background:#cfe3f7;color:#1d4f86;border-radius:999px;padding:2px 8px;font:800 12px var(--sans);white-space:nowrap}
 .dli.no .dlm{background:#e5e9ef;color:#6c7a8b}
 .dlhint{font:600 12.5px var(--sans);color:#6b85a1;margin:2px 0 6px 74px}
-.dlbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;width:min(452px,calc(100% - 28px));background:#16314f;color:#fff;border-radius:20px;padding:12px 12px 8px;box-shadow:0 10px 30px rgba(22,49,79,.35)}
+.dlbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;width:min(452px,calc(100% - 28px));background:#16314f;color:#fff;border-radius:20px;padding:12px;box-shadow:0 10px 30px rgba(22,49,79,.35)}
 .dlbar .in{display:flex;align-items:center;gap:8px}
 .dlbar .in b{font:800 15px var(--sans);white-space:nowrap}
 .dlbar label{display:flex;align-items:center;gap:6px;font:600 13px var(--sans);color:#cfe0f2}
 .dlbar input[type=time]{font:800 15px var(--sans);border:0;border-radius:10px;padding:6px;background:#fff;color:#16314f;min-width:0;color-scheme:light}
-.dlsave{margin-left:auto;flex:none;background:#7fb6ee;color:#0e2742;border-radius:999px;padding:10px 18px;font:800 15px var(--sans)}
-.dlbar .in2{display:flex;gap:14px;margin-top:6px}
-.dlbar .in2 button{color:#cfe0f2;font:700 13px var(--sans);padding:4px 2px;text-decoration:underline}
+.dlsave,.dlskip{flex:1;border-radius:999px;padding:11px 10px;font:800 15px var(--sans)}
+.dlsave{background:#7fb6ee;color:#0e2742}
+.dlskip{background:rgba(255,255,255,.14);color:#fff;border:1.5px solid rgba(255,255,255,.35)}
+.dlx{margin-left:auto;flex:none;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font:800 15px var(--sans)}
+.dlbar .in2{display:flex;gap:8px;margin-top:10px}
 .dlsheet{--acc:#2f6fb3}
 .dlwarn{background:#fff4d6;color:#6b4a0e;border-radius:12px;padding:8px 10px;font:600 12.5px var(--sans);margin:0 0 8px}
 </style>
@@ -1143,7 +1145,7 @@ function dlStops(p){
   stops.push({id: "morning", ic: "🌅", n: "Morning", t: L.wake || usualWake(p, TODAY), groups});
   const used = new Set(morn.concat(meal).map(s => s.id));
   const bed = sl.find(s => s.id === "bed");
-  for(const s of sl) if(!used.has(s.id) && s !== bed) stops.push({id: s.id, ic: toMin(slotTime(p, s, TODAY)) < 17*60 ? "☀️" : "🌆", n: s.lab, t: slotTime(p, s, TODAY), groups: [{g: s.note || "", its: tabs(s)}], warn: !L.done[s.id] && pastLatest(p, s, TODAY) ? `It is after ${latestOf(p, s)}: a dose now can keep you awake tonight. Take it if you need it, or tick it and tap Not today.` : ""});
+  for(const s of sl) if(!used.has(s.id) && s !== bed) stops.push({id: s.id, ic: toMin(slotTime(p, s, TODAY)) < 17*60 ? "☀️" : "🌆", n: s.lab, t: slotTime(p, s, TODAY), groups: [{g: s.note || "", its: tabs(s)}], warn: !L.done[s.id] && pastLatest(p, s, TODAY) ? `It is after ${latestOf(p, s)}: a dose now can keep you awake tonight. Take it if you need it, or pick it and tap Skip.` : ""});
   const sp = skin("pm"); if(sp.length) stops.push({id: "eveskin", ic: "🌙", n: "Evening", t: "18:00", groups: [{g: "Skin", its: sp}]});
   stops.push({id: "bed", ic: "🛏️", n: "Bedtime", t: bed ? slotTime(p, bed, TODAY) : "22:00", groups: (bed ? [{g: "Before bed", its: tabs(bed)}] : []).concat([{g: "", its: [{k: "x:lights", n: "Lights out"}]}])});
   stops.sort((a,b) => a.t.localeCompare(b.t));
@@ -1166,7 +1168,8 @@ const dlHM = v => !v || v === "skip" || v === "✓" ? "" : /^\d\d:\d\d$/.test(v)
 const dlIso = hm => isoAt(TODAY, new Date().getHours() < LATE_H && toMin(hm) < LATE_H*60 ? toHM24(toMin(hm) + 1440) : hm);
 function dlApply(p, keys, hm, mode){ // mode: "done" | "skip" | "undo"
   const iso = hm ? dlIso(hm) : new Date().toISOString(), now = new Date().toISOString();
-  saveLog(p, TODAY, L => { L.items = L.items || {}; L.skip = L.skip || {}; L.skipWhy = Object.assign({}, L.skipWhy); const touched = new Set();
+  S.noCheer = mode !== "done";
+  try { saveLog(p, TODAY, L => { L.items = L.items || {}; L.skip = L.skip || {}; L.skipWhy = Object.assign({}, L.skipWhy); const touched = new Set();
     for(const k of keys){ const i = k.indexOf(":"), kind = k.slice(0, i), key = k.slice(i+1);
       if(kind === "t"){ const slot = key.slice(0, key.indexOf("|")), sl = P[p].slots.find(x => x.id === slot); if(!sl) continue; expandSlot(L, p, sl); touched.add(sl);
         if(mode === "done"){ L.items[key] = iso; delete L.skip[key]; delete L.skipWhy[key]; }
@@ -1179,11 +1182,11 @@ function dlApply(p, keys, hm, mode){ // mode: "done" | "skip" | "undo"
       else if(key === "weights"){ delete L.exSkip; if(mode === "done"){ L.ex = {}; for(const e of EXS) L.ex[e.k] = iso; } else { L.ex = {}; if(mode === "skip") L.exSkip = now; } }
       else if(key === "physio"){ delete L.physioSkip; if(mode === "done") L.physio = iso; else { L.physio = ""; if(mode === "skip") L.physioSkip = now; } }
       else if(key === "lights"){ if(mode === "done") L.lights = hm || nowHM(); else delete L.lights; } }
-    for(const sl of touched) settleSlot(L, p, sl); });
+    for(const sl of touched) settleSlot(L, p, sl); }); } finally { S.noCheer = false; }
 }
 function dlItem(p, it){
   const v = dlAt(p, it.k), sel = (S.dlSel || []).includes(it.k), hm = dlHM(v);
-  return `<button class="dli ${v === "skip" ? "no" : v ? "on" : sel ? "sel" : ""}" data-dl="${esc(it.k)}"><span class="dlt">${v === "skip" ? "–" : '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'}</span><span class="dln">${esc(it.n)}${it.sub && !v ? `<small>${esc(it.sub)}</small>` : ""}</span>${v === "skip" ? `<span class="dlm">not today</span>` : hm ? `<span class="dlm">${hm}</span>` : ""}</button>`;
+  return `<button class="dli ${v === "skip" ? "no" : v ? "on" : sel ? "sel" : ""}" data-dl="${esc(it.k)}"><span class="dlt">${v === "skip" ? "–" : '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'}</span><span class="dln">${esc(it.n)}${it.sub && !v ? `<small>${esc(it.sub)}</small>` : ""}</span>${v === "skip" ? `<span class="dlm">skipped</span>` : hm ? `<span class="dlm">${hm}</span>` : ""}</button>`;
 }
 function dlSky(){ return `<svg class="dlsvg" viewBox="0 0 400 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="dlw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9cdee"/><stop offset="1" stop-color="#7fb0de"/></linearGradient></defs>
   <circle cx="338" cy="46" r="22" fill="#fff4d6" opacity=".9"/><path d="M0 108 Q90 96 190 106 T400 100 V150 H0Z" fill="url(#dlw)" opacity=".75"/><path d="M0 122 Q120 112 230 122 T400 118 V150 H0Z" fill="#6aa0d4" opacity=".55"/>
@@ -1200,29 +1203,29 @@ function pToday(){
     <button class="dlup ${wk ? "" : "no"}" data-wakeopen="1" id="upbtn">${wk ? `☀ Up at ${wk} · change` : "☀ I'm up"}</button></div></div>`;
   const line = stops.map(s => { const all = s.d === s.all.length, isCur = cur && s.id === cur.id, late = !all && !isCur && s.t < now && s !== stops[stops.length-1];
     return `<div class="dlstop ${all ? "all" : ""} ${isCur ? "cur" : ""}" id="dl_${s.id}"><div class="dlwhen">${s.t}</div><div class="dlbody"><span class="dldot"></span>
-      ${s.warn ? `<div class="dlwarn">⚠ ${esc(s.warn)}</div>` : ""}<h4>${s.ic} ${esc(s.n)} <span>${all ? "· all done" : isCur ? `· now · ${s.d} of ${s.all.length}` : late ? `· still to do · ${s.d} of ${s.all.length}` : `· ${s.d} of ${s.all.length}`}</span></h4>
+      ${s.warn ? `<div class="dlwarn">⚠ ${esc(s.warn)}</div>` : ""}<h4>${s.ic} ${esc(s.n)} <span>${all && s.all.every(it => dlAt(p, it.k) === "skip") ? "· skipped" : all ? "· all done" : isCur ? `· now · ${s.d} of ${s.all.length}` : late ? `· still to do · ${s.d} of ${s.all.length}` : `· ${s.d} of ${s.all.length}`}</span></h4>
       ${s.groups.map((g, gi) => { const left = g.its.filter(it => !dlAt(p, it.k) && !(S.dlSel||[]).includes(it.k)); return `${g.g || left.length >= 3 ? `<div class="dlg">${esc(g.g)}${left.length >= 3 ? `<button class="dlall" data-dlall="${s.id}|${gi}">Tick all ${left.length}</button>` : ""}</div>` : ""}<div class="dlpills">${g.its.map(it => dlItem(p, it)).join("")}</div>`; }).join("")}</div></div>`; }).join("");
   const n = (S.dlSel || []).length;
-  const bar = n ? `<div class="dlbar" id="dlbar"><div class="in"><b>${n} ticked</b><label>at <input type="time" id="dlT" value="${S.dlT || now}"></label><button class="dlsave" data-dlsave="done" id="dlsave">Save</button></div>
-    <div class="in2"><button data-dlsave="skip">Not today</button><button data-dlclear="1">Clear</button></div></div>` : "";
-  return `<div class="dlpage">${head}<div class="pad"><div class="dlline">${line}</div><div class="dlhint">Tap what you did, pick the time, then Save. Tap something done to change its time or undo.</div></div></div>
+  const bar = n ? `<div class="dlbar" id="dlbar"><div class="in"><b>${n} picked</b><label>at <input type="time" id="dlT" value="${S.dlT || now}"></label><button class="dlx" data-dlclear="1" aria-label="Clear">✕</button></div>
+    <div class="in2"><button class="dlsave" data-dlsave="done" id="dlsave">✓ Done</button><button class="dlskip" data-dlsave="skip" id="dlskip">Skip</button></div></div>` : "";
+  return `<div class="dlpage">${head}<div class="pad"><div class="dlline">${line}</div><div class="dlhint">Tap things, then Done (with the time) or Skip. Tap something done or skipped to change it.</div></div></div>
     <div class="pad">${pTodayMore(p, "")}</div>${bar}${dlEditSheet()}`;
 }
 function dlEditSheet(){
   const k = S.dlEdit; if(!k || S.tab !== "today") return ""; const p = S.who, v = dlAt(p, k);
   const it = dlStops(p).flatMap(s => s.all).find(x => x.k === k); if(!it){ S.dlEdit = null; return ""; }
   const now = toMin(nowHM()), opts = [[0,"Just now"],[15,"15 min ago"],[30,"30 min ago"],[60,"1 hour ago"]].filter(([m]) => now - m >= 0);
-  return `<button class="winebg" data-dleditclose="1" aria-label="Close"></button><div class="card winepick dlsheet" role="dialog" aria-label="${esc(it.n)}"><div class="k" style="color:#2f6fb3">${v === "skip" ? "Marked not today" : dlHM(v) ? "Done at " + dlHM(v) : "Done"}</div><h3 class="sheeth">${esc(it.n)}</h3>
+  return `<button class="winebg" data-dleditclose="1" aria-label="Close"></button><div class="card winepick dlsheet" role="dialog" aria-label="${esc(it.n)}"><div class="k" style="color:#2f6fb3">${v === "skip" ? "Skipped today" : dlHM(v) ? "Done at " + dlHM(v) : "Done"}</div><h3 class="sheeth">${esc(it.n)}</h3>
     <div class="wakeg">${opts.map(([m,l]) => `<button data-dlre="${toHM(now-m)}">${l}<span>${toHM(now-m)}</span></button>`).join("")}</div>
     <div class="whenrow"><label class="small">Or type the time<br><input type="time" id="dlEt" value="${dlHM(v) || nowHM()}"></label><button class="skbtn" data-dlre="*" style="flex:1">Save this time</button></div>
-    <div class="mbtns"><button data-dleditclose="1">Close</button><button data-dlundo="1">${v === "skip" ? "Undo: not skipped" : "Undo: I didn't do it"}</button></div></div>`;
+    <div class="mbtns"><button data-dleditclose="1">Close</button><button data-dlundo="1">${v === "skip" ? "Undo the skip" : "Undo: I didn't do it"}</button></div></div>`;
 }
 function dlClick(t){
   const d = t.dataset;
   if(d.dl){ const k = d.dl; if(dlAt(S.who, k)){ S.dlEdit = k; render(true); return true; }
     S.dlSel = S.dlSel || []; const i = S.dlSel.indexOf(k); if(i >= 0) S.dlSel.splice(i, 1); else { if(!S.dlSel.length) S.dlT = nowHM(); S.dlSel.push(k); } render(true); return true; }
   if(d.dlsave){ const keys = (S.dlSel || []).slice(), tm = (document.getElementById("dlT") || {}).value || S.dlT || nowHM(); S.dlSel = []; S.dlT = "";
-    if(keys.length){ dlApply(S.who, keys, tm, d.dlsave); toast(d.dlsave === "skip" ? "Marked not today" : `Saved ✓ ${keys.length} at ${tm}`); } else render(true); return true; }
+    if(keys.length){ dlApply(S.who, keys, tm, d.dlsave); toast(d.dlsave === "skip" ? `Skipped ${keys.length}` : `Saved ✓ ${keys.length} at ${tm}`); } else render(true); return true; }
   if(d.dlall){ const [sid, gi] = d.dlall.split("|"), st = dlStops(S.who).find(x => x.id === sid); if(st){ S.dlSel = S.dlSel || []; if(!S.dlSel.length) S.dlT = nowHM(); for(const it of st.groups[+gi].its) if(!dlAt(S.who, it.k) && !S.dlSel.includes(it.k)) S.dlSel.push(it.k); } render(true); return true; }
   if(d.dlclear){ S.dlSel = []; S.dlT = ""; render(true); return true; }
   if(d.dleditclose){ S.dlEdit = null; render(true); return true; }
@@ -2105,7 +2108,7 @@ function paintScene(){
   const p = S.who, pr = progress(p), i = windDown() ? 5 : S.sceneIdx || phIdx(nowHM().replace(/^2(\d)/, (m, d) => +d >= 4 ? "0" + (+d - 4) : m)), bloom = pr.n ? Math.round(4 * pr.d / pr.n) : 4, key = p + "|" + i + "|" + bloom;
   if(el.dataset.k !== key){ el.innerHTML = scene(p, i, bloom); el.dataset.k = key; }
 }
-const BUILD = "1797243922"; // stamped by the build; the phone checks for a newer one each time the app opens
+const BUILD = "1797244214"; // stamped by the build; the phone checks for a newer one each time the app opens
 async function checkUpdate(){ if(BUILD.startsWith("__")) return;
   try { const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"})).text(); const m = /const BUILD = "(\d+)"/.exec(t);
     if(m && m[1] !== BUILD && !document.querySelector(".sheet,.modal,.winepick,input:focus,textarea:focus")) location.replace(location.pathname + "?u=" + m[1] + location.hash); } catch(_){} }
@@ -2155,7 +2158,8 @@ function streak(p){ let n = 0; const d = parse(TODAY);
   for(let k = 0; k < 60; k++){ const ds = ymd(d), L = logOf(p, ds), sl = slotsFor(p, ds).filter(s => slotState(p, s, ds) !== "gone");
     if(!sl.length || !sl.every(s => L.done[s.id])){ if(k === 0){ d.setDate(d.getDate() - 1); continue; } break; } n++; d.setDate(d.getDate() - 1); }
   return n; }
-function celebrate(big, msg){
+function celebrate(big, msg){ if(S.noCheer) return; // no cheering for a skip (14 Dec)
+
   const box = document.createElement("div"); box.className = "celeb" + (big ? " big" : ""); box.setAttribute("aria-hidden", "true");
   const fly = (k, kind) => { const x = 8 + Math.random() * 84, d = Math.random() * (big ? 1.4 : .6), dur = 2.6 + Math.random() * 1.6, sc = .7 + Math.random() * .8, c = pick([["#f6a65a","#f4c26a"],["#9fd0f0","#c7a7e8"],["#f6b8bf","#ffd1dc"],["#cfe3f7","#ffe4ec"]]);
     if(kind === "bird") return `<svg class="cb bird" style="left:${x}%;animation-delay:${d}s;animation-duration:${dur + 1}s" viewBox="0 0 40 16" width="${34*sc}"><path d="M2 12 q 9 -10 18 0 q 9 -10 18 0" fill="none" stroke="#5a3d2b" stroke-width="2.4" stroke-linecap="round"/></svg>`;
