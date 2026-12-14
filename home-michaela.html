@@ -1124,7 +1124,9 @@ function whenSheet(){
 const sentence = s => s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : "";
 function planFixes(){ // Jenny 14 Dec: multivitamin, omega-3 and D3 only AFTER breakfast (they make her sick on an empty stomach)
   try { if(window.__planMoved && window.__planReady && typeof db !== "undefined" && db && db.doc){ window.__planMoved = false; setTimeout(savePlan, 0); } } catch(_){}
-  const J = P.jenny; if(!J || !J.slots.length || J.slots.some(s => s.id === "jbf")) return;
+  const J = P.jenny; if(!J || !J.slots.length) return;
+  const jb = J.slots.find(s => s.id === "bed"); if(jb && jb.t === "21:00"){ jb.t = "23:00"; window.__planMoved = true; } // Jenny 14 Dec: in bed by 11
+  if(J.slots.some(s => s.id === "jbf")) return;
   const am = J.slots.find(s => s.id === "am"); if(!am) return;
   const mv = am.items.filter(it => /multivit|omega|\bd3\b/i.test(it[0])); if(!mv.length) return;
   am.items = am.items.filter(it => !mv.includes(it)); am.lab = "On waking"; am.big = "Rise";
@@ -1141,15 +1143,15 @@ function dlStops(p){
   const groups = morn.map(s => ({g: sentence(s.jl) || s.lab, its: tabs(s)}));
   const sa = skin("am"); if(sa.length) groups.push({g: "Skin", its: sa});
   if(meal.length){ groups.push({g: "Breakfast", its: [{k: "x:bfast", n: "Ate breakfast"}]}); meal.forEach(s => groups.push({g: s.lab, its: tabs(s)})); }
-  groups.push({g: "Move", its: [{k: "x:walk", n: "Walk"}].concat(p === "jenny" ? [{k: "x:weights", n: "Weights", sub: "arms, squats, push-ups"}] : [{k: "x:physio", n: "Back exercises"}])});
+  groups.push({g: "Move · any time", its: [{k: "x:walk", n: "Walk", any: 1, sub: "any time, pick the time"}].concat(p === "jenny" ? [{k: "x:weights", n: "Weights", any: 1, sub: "arms, squats, push-ups"}] : [{k: "x:physio", n: "Back exercises", any: 1}])});
   stops.push({id: "morning", ic: "🌅", n: "Morning", t: L.wake || usualWake(p, TODAY), groups});
   const used = new Set(morn.concat(meal).map(s => s.id));
   const bed = sl.find(s => s.id === "bed");
   for(const s of sl) if(!used.has(s.id) && s !== bed) stops.push({id: s.id, ic: toMin(slotTime(p, s, TODAY)) < 17*60 ? "☀️" : "🌆", n: s.lab, t: slotTime(p, s, TODAY), groups: [{g: s.note || "", its: tabs(s)}], warn: !L.done[s.id] && pastLatest(p, s, TODAY) ? `It is after ${latestOf(p, s)}: a dose now can keep you awake tonight. Take it if you need it, or pick it and tap Skip.` : ""});
-  const sp = skin("pm"); if(sp.length) stops.push({id: "eveskin", ic: "🌙", n: "Evening", t: "18:00", groups: [{g: "Skin", its: sp}]});
+  const sp = skin("pm"); if(sp.length) stops.push({id: "eveskin", ic: "🌙", n: "Evening", t: p === "jenny" ? "21:00" : "18:00", groups: [{g: "Skin", its: sp}]});
   stops.push({id: "bed", ic: "🛏️", n: "Bedtime", t: bed ? slotTime(p, bed, TODAY) : "22:00", groups: (bed ? [{g: "Before bed", its: tabs(bed)}] : []).concat([{g: "", its: [{k: "x:lights", n: "Lights out"}]}])});
   stops.sort((a,b) => a.t.localeCompare(b.t));
-  for(const st of stops){ st.all = st.groups.flatMap(g => g.its); st.d = st.all.filter(i => dlAt(p, i.k)).length; }
+  for(const st of stops){ st.items = st.groups.flatMap(g => g.its); st.all = st.items.filter(i => !i.any); st.d = st.all.filter(i => dlAt(p, i.k)).length; } // "any time" moves never hold a routine up (Jenny 14 Dec)
   return stops;
 }
 /* when an item was done: an ISO time, "HH:MM", "skip", or "" */
@@ -1195,7 +1197,7 @@ function dlSky(){ return `<svg class="dlsvg" viewBox="0 0 400 150" preserveAspec
 function pToday(){
   planFixes();
   const p = S.who, L = logOf(p, TODAY), wk = L.wake, stops = dlStops(p), now = nowHM();
-  const tot = stops.reduce((n, s) => n + s.all.length, 0), dn = stops.reduce((n, s) => n + s.d, 0);
+  const tot = stops.reduce((n, s) => n + s.items.length, 0), dn = stops.reduce((n, s) => n + s.items.filter(i => dlAt(p, i.k)).length, 0);
   const cur = stops.find(s => s.d < s.all.length && s.t <= toHM(toMin(now) + 30)) || stops.find(s => s.d < s.all.length);
   const drinks = p === "jenny" ? (() => { const dd = drinksDay(), A = logOf(p, dd).alc, last = dd !== TODAY; if(last && A !== undefined) return "";
     return `<button class="dlchip" data-alcopen="1" id="alcbtn">🍷 ${A ? esc(alcLab(p, A)) : A === 0 ? "None" : last ? "Last night?" : "Drinks?"}</button>`; })() : "";
@@ -1213,7 +1215,7 @@ function pToday(){
 }
 function dlEditSheet(){
   const k = S.dlEdit; if(!k || S.tab !== "today") return ""; const p = S.who, v = dlAt(p, k);
-  const it = dlStops(p).flatMap(s => s.all).find(x => x.k === k); if(!it){ S.dlEdit = null; return ""; }
+  const it = dlStops(p).flatMap(s => s.items).find(x => x.k === k); if(!it){ S.dlEdit = null; return ""; }
   const now = toMin(nowHM()), opts = [[0,"Just now"],[15,"15 min ago"],[30,"30 min ago"],[60,"1 hour ago"]].filter(([m]) => now - m >= 0);
   return `<button class="winebg" data-dleditclose="1" aria-label="Close"></button><div class="card winepick dlsheet" role="dialog" aria-label="${esc(it.n)}"><div class="k" style="color:#2f6fb3">${v === "skip" ? "Skipped today" : dlHM(v) ? "Done at " + dlHM(v) : "Done"}</div><h3 class="sheeth">${esc(it.n)}</h3>
     <div class="wakeg">${opts.map(([m,l]) => `<button data-dlre="${toHM(now-m)}">${l}<span>${toHM(now-m)}</span></button>`).join("")}</div>
@@ -2108,7 +2110,7 @@ function paintScene(){
   const p = S.who, pr = progress(p), i = windDown() ? 5 : S.sceneIdx || phIdx(nowHM().replace(/^2(\d)/, (m, d) => +d >= 4 ? "0" + (+d - 4) : m)), bloom = pr.n ? Math.round(4 * pr.d / pr.n) : 4, key = p + "|" + i + "|" + bloom;
   if(el.dataset.k !== key){ el.innerHTML = scene(p, i, bloom); el.dataset.k = key; }
 }
-const BUILD = "1797244214"; // stamped by the build; the phone checks for a newer one each time the app opens
+const BUILD = "1797244275"; // stamped by the build; the phone checks for a newer one each time the app opens
 async function checkUpdate(){ if(BUILD.startsWith("__")) return;
   try { const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"})).text(); const m = /const BUILD = "(\d+)"/.exec(t);
     if(m && m[1] !== BUILD && !document.querySelector(".sheet,.modal,.winepick,input:focus,textarea:focus")) location.replace(location.pathname + "?u=" + m[1] + location.hash); } catch(_){} }
