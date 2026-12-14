@@ -587,6 +587,20 @@ html.dlOn #bgscene{display:none}
 .dlsub{font:600 13px var(--sans);color:#4a6685;margin-top:3px}
 .dlup{margin-top:12px;background:#fff;color:#1d4f86;border-radius:999px;padding:9px 15px;font:800 14px var(--sans);box-shadow:0 4px 14px rgba(31,74,122,.15)}
 .dlup.no{background:#2f6fb3;color:#fff}
+.dlprog{display:block;width:100%;text-align:left;margin:-26px 0 0;position:relative;z-index:3;background:#fff;border-radius:20px;padding:14px 14px 10px;box-shadow:0 8px 24px rgba(31,74,122,.14);color:#16314f}
+.dlpt{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.dlpt b{font:600 22px var(--serif)}
+.dlpt span{font:800 12.5px var(--sans);color:#2f6fb3}
+.dlbarw{display:flex;gap:4px;margin-top:10px;height:16px}
+.dlseg{position:relative;background:#e1ecf8;border-radius:999px;overflow:hidden;min-width:10px}
+.dlseg i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#5b93cf,#2f6fb3);border-radius:999px;transition:width .4s}
+.dllabs{display:flex;gap:4px;margin-top:5px;font-size:13px;text-align:center}
+.dlmore{margin-top:6px;font:800 12px var(--sans);color:#2f6fb3;text-align:center}
+.dlleft{background:#fff;border-radius:0 0 20px 20px;margin:-10px 0 0;padding:18px 14px 14px;box-shadow:0 8px 24px rgba(31,74,122,.10);color:#16314f}
+.dllh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dllh b{font:600 19px var(--serif)}
+.dlclose{background:#e3effa;color:#1d4f86;border-radius:999px;padding:6px 12px;font:800 12.5px var(--sans)}
+.dlleft .small{color:#5d7894}
 .dlline{margin-top:18px}
 .dlstop{display:grid;grid-template-columns:50px 1fr;position:relative}
 .dlstop:before{content:"";position:absolute;left:61px;top:0;bottom:0;width:2px;background:#cfe0f2}
@@ -1135,6 +1149,7 @@ function planFixes(){ // Jenny 14 Dec: multivitamin, omega-3 and D3 only AFTER b
 }
 const dlGreet = () => { const h = toMin(nowHM()) / 60; return h < 12 ? "Morning" : h < 17 ? "Afternoon" : "Evening"; };
 const dlName = nm => nm.replace(/ \d.*$/, "");
+try { S.dlProg = localStorage.getItem("wt.dlprog") === "1"; } catch(_){}
 function dlStops(p){
   const L = logOf(p, TODAY), sl = slotsFor(p, TODAY), ds = skinDay(), stops = [];
   const tabs = s => itemsFor(p, s, TODAY).map(([nm, q, o]) => ({k: "t:" + s.id + "|" + nm, n: dlName(nm), sub: [q !== "1" ? q : "", (o && o.food) || ""].filter(Boolean).join(" · ")}));
@@ -1201,7 +1216,7 @@ function pToday(){
   const cur = stops.find(s => s.d < s.all.length && s.t <= toHM(toMin(now) + 30)) || stops.find(s => s.d < s.all.length);
   const drinks = p === "jenny" ? (() => { const dd = drinksDay(), A = logOf(p, dd).alc, last = dd !== TODAY; if(last && A !== undefined) return "";
     return `<button class="dlchip" data-alcopen="1" id="alcbtn">🍷 ${A ? esc(alcLab(p, A)) : A === 0 ? "None" : last ? "Last night?" : "Drinks?"}</button>`; })() : "";
-  const head = `<div class="dlhead">${dlSky()}<div class="dltop">${whoSwitch()}${drinks}</div><div class="dlhi"><h2>${dlGreet()}, ${esc(P[p].name)}</h2><div class="dlsub">${parse(TODAY).toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long"})} · ${dn} of ${tot} done</div>
+  const head = `<div class="dlhead">${dlSky()}<div class="dltop">${whoSwitch()}${drinks}</div><div class="dlhi"><h2>${dlGreet()}, ${esc(P[p].name)}</h2><div class="dlsub">${parse(TODAY).toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long"})}</div>
     <button class="dlup ${wk ? "" : "no"}" data-wakeopen="1" id="upbtn">${wk ? `☀ Up at ${wk} · change` : "☀ I'm up"}</button></div></div>`;
   const line = stops.map(s => { const all = s.d === s.all.length, isCur = cur && s.id === cur.id, late = !all && !isCur && s.t < now && s !== stops[stops.length-1];
     return `<div class="dlstop ${all ? "all" : ""} ${isCur ? "cur" : ""}" id="dl_${s.id}"><div class="dlwhen">${s.t}</div><div class="dlbody"><span class="dldot"></span>
@@ -1210,8 +1225,25 @@ function pToday(){
   const n = (S.dlSel || []).length;
   const bar = n ? `<div class="dlbar" id="dlbar"><div class="in"><b>${n} picked</b><label>at <input type="time" id="dlT" value="${S.dlT || now}"></label><button class="dlx" data-dlclear="1" aria-label="Clear">✕</button></div>
     <div class="in2"><button class="dlsave" data-dlsave="done" id="dlsave">✓ Done</button><button class="dlskip" data-dlsave="skip" id="dlskip">Skip</button></div></div>` : "";
-  return `<div class="dlpage">${head}<div class="pad"><div class="dlline">${line}</div><div class="dlhint">Tap things, then Done (with the time) or Skip. Tap something done or skipped to change it.</div></div></div>
+  return `<div class="dlpage">${head}<div class="pad">${dlProg(p, stops, dn, tot)}<div class="dlline">${line}</div><div class="dlhint">Tap things, then Done (with the time) or Skip. Tap something done or skipped to change it.</div></div></div>
     <div class="pad">${pTodayMore(p, "")}</div>${bar}${dlEditSheet()}`;
+}
+
+/* progress (Jenny 14 Dec: "can it be a more visual thing?"): one bar, a piece per routine sized by its items, filled by what's done.
+   Tapping it opens what's still left right under it (tap an item there to pick it, same as on the line). */
+function dlProg(p, stops, dn, tot){
+  const pct = tot ? Math.round(100 * dn / tot) : 0, open = !!S.dlProg;
+  const segs = stops.map(s => { const n = s.items.length, d = s.items.filter(i => dlAt(p, i.k)).length;
+    return `<span class="dlseg" style="flex:${n}"><i style="width:${n ? Math.round(100 * d / n) : 0}%"></i></span>`; }).join("");
+  const labs = stops.map(s => `<span style="flex:${s.items.length}">${s.ic}</span>`).join("");
+  const word = dn >= tot ? "Everything done today 🌸" : pct >= 75 ? "Nearly there" : pct >= 40 ? "Going well" : dn ? "Good start" : "Let's begin";
+  const left = stops.map(s => ({s, its: s.items.filter(i => !dlAt(p, i.k))})).filter(x => x.its.length);
+  const nLeft = left.reduce((n, x) => n + x.its.length, 0);
+  const panel = !open ? "" : `<div class="dlleft"><div class="dllh"><b>Still to do · ${nLeft}</b><button class="dlclose" data-dlprog="0">Close</button></div>
+    ${nLeft ? left.map(x => `<div class="dlg">${x.s.ic} ${esc(x.s.n)} · ${x.s.t}</div><div class="dlpills">${x.its.map(it => dlItem(p, it)).join("")}</div>`).join("") : `<div class="small">Nothing left. Well done 💙</div>`}
+    <div class="dllh" style="margin-top:12px"><span class="small">Tap to pick, then Done or Skip below.</span><button class="dlclose" data-dlprog="0">Close</button></div></div>`;
+  return `<button class="dlprog" data-dlprog="${open ? 0 : 1}" id="dlprog" aria-expanded="${open}"><div class="dlpt"><b>${dn} of ${tot} done</b><span>${word} · ${pct}%</span></div>
+    <div class="dlbarw">${segs}</div><div class="dllabs">${labs}</div><div class="dlmore">${open ? "Hide what's left ▴" : `See what's left (${tot - dn}) ▾`}</div></button>${panel}`;
 }
 function dlEditSheet(){
   const k = S.dlEdit; if(!k || S.tab !== "today") return ""; const p = S.who, v = dlAt(p, k);
@@ -1229,6 +1261,7 @@ function dlClick(t){
   if(d.dlsave){ const keys = (S.dlSel || []).slice(), tm = (document.getElementById("dlT") || {}).value || S.dlT || nowHM(); S.dlSel = []; S.dlT = "";
     if(keys.length){ dlApply(S.who, keys, tm, d.dlsave); toast(d.dlsave === "skip" ? `Skipped ${keys.length}` : `Saved ✓ ${keys.length} at ${tm}`); } else render(true); return true; }
   if(d.dlall){ const [sid, gi] = d.dlall.split("|"), st = dlStops(S.who).find(x => x.id === sid); if(st){ S.dlSel = S.dlSel || []; if(!S.dlSel.length) S.dlT = nowHM(); for(const it of st.groups[+gi].its) if(!dlAt(S.who, it.k) && !S.dlSel.includes(it.k)) S.dlSel.push(it.k); } render(true); return true; }
+  if(d.dlprog !== undefined){ S.dlProg = d.dlprog === "1"; try { localStorage.setItem("wt.dlprog", S.dlProg ? "1" : ""); } catch(_){} render(true); if(!S.dlProg){ const b = document.getElementById("dlprog"); if(b) b.scrollIntoView({block: "nearest"}); } return true; }
   if(d.dlclear){ S.dlSel = []; S.dlT = ""; render(true); return true; }
   if(d.dleditclose){ S.dlEdit = null; render(true); return true; }
   if(d.dlre){ const k = S.dlEdit, tm = d.dlre === "*" ? (document.getElementById("dlEt") || {}).value : d.dlre; if(!k) return true; if(!tm){ toast("Type a time first"); return true; }
@@ -2110,7 +2143,7 @@ function paintScene(){
   const p = S.who, pr = progress(p), i = windDown() ? 5 : S.sceneIdx || phIdx(nowHM().replace(/^2(\d)/, (m, d) => +d >= 4 ? "0" + (+d - 4) : m)), bloom = pr.n ? Math.round(4 * pr.d / pr.n) : 4, key = p + "|" + i + "|" + bloom;
   if(el.dataset.k !== key){ el.innerHTML = scene(p, i, bloom); el.dataset.k = key; }
 }
-const BUILD = "1797244275"; // stamped by the build; the phone checks for a newer one each time the app opens
+const BUILD = "1797244501"; // stamped by the build; the phone checks for a newer one each time the app opens
 async function checkUpdate(){ if(BUILD.startsWith("__")) return;
   try { const t = await (await fetch(location.pathname + "?v=" + Date.now(), {cache: "no-store"})).text(); const m = /const BUILD = "(\d+)"/.exec(t);
     if(m && m[1] !== BUILD && !document.querySelector(".sheet,.modal,.winepick,input:focus,textarea:focus")) location.replace(location.pathname + "?u=" + m[1] + location.hash); } catch(_){} }
